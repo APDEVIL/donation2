@@ -1,103 +1,122 @@
-import { headers } from "next/headers";
 import Link from "next/link";
-import { redirect } from "next/navigation";
-
-import { LatestPost } from "@/app/_components/post";
-import { auth } from "@/server/better-auth";
-import { getSession } from "@/server/better-auth/server";
+import { Suspense } from "react";
 import { api, HydrateClient } from "@/trpc/server";
+import { Navbar } from "@/components/layout/navbar";
+import { Footer } from "@/components/layout/footer";
+import { PlatformStatsBar } from "@/components/stats/platform-stats-bar";
+import { LeaderboardTable } from "@/components/stats/leaderboard-table";
+import { DonationsGrid } from "@/components/donation/donations-grid";
+import { AchievementsGrid } from "@/components/achievement/achievements-grid";
+import { PageWrapper } from "@/components/layout/page-wrapper";
+import { Button } from "@/components/ui/button";
+import { HeroSection } from "@/app/_components/hero-section";
+import { HomeDonations } from "@/app/_components/home-donations";
+import { HomeAchievements } from "@/app/_components/home-achievements";
+import { APP_NAME, APP_DESCRIPTION } from "@/lib/constants";
 
-export default async function Home() {
-	const hello = await api.post.hello({ text: "from tRPC" });
-	const session = await getSession();
+export default async function HomePage() {
+  await api.user.platformStats.prefetch();
+  await api.donation.gallery.prefetch({ limit: 8, offset: 0 });
+  await api.achievement.list.prefetch({ limit: 6, offset: 0 });
+  await api.user.leaderboard.prefetch({ limit: 5 });
 
-	if (session) {
-		void api.post.getLatest.prefetch();
-	}
+  return (
+    <HydrateClient>
+      <Navbar />
 
-	return (
-		<HydrateClient>
-			<main className="flex min-h-screen flex-col items-center justify-center bg-gradient-to-b from-[#2e026d] to-[#15162c] text-white">
-				<div className="container flex flex-col items-center justify-center gap-12 px-4 py-16">
-					<h1 className="font-extrabold text-5xl tracking-tight sm:text-[5rem]">
-						Create <span className="text-[hsl(280,100%,70%)]">T3</span> App
-					</h1>
-					<div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:gap-8">
-						<Link
-							className="flex max-w-xs flex-col gap-4 rounded-xl bg-white/10 p-4 hover:bg-white/20"
-							href="https://create.t3.gg/en/usage/first-steps"
-							target="_blank"
-						>
-							<h3 className="font-bold text-2xl">First Steps →</h3>
-							<div className="text-lg">
-								Just the basics - Everything you need to know to set up your
-								database and authentication.
-							</div>
-						</Link>
-						<Link
-							className="flex max-w-xs flex-col gap-4 rounded-xl bg-white/10 p-4 hover:bg-white/20"
-							href="https://create.t3.gg/en/introduction"
-							target="_blank"
-						>
-							<h3 className="font-bold text-2xl">Documentation →</h3>
-							<div className="text-lg">
-								Learn more about Create T3 App, the libraries it uses, and how
-								to deploy it.
-							</div>
-						</Link>
-					</div>
-					<div className="flex flex-col items-center gap-2">
-						<p className="text-2xl text-white">
-							{hello ? hello.greeting : "Loading tRPC query..."}
-						</p>
+      {/* ── Hero ─────────────────────────────────────────────────────────── */}
+      <HeroSection />
 
-						<div className="flex flex-col items-center justify-center gap-4">
-							<p className="text-center text-2xl text-white">
-								{session && <span>Logged in as {session.user?.name}</span>}
-							</p>
-							{!session ? (
-								<form>
-									<button
-										className="rounded-full bg-white/10 px-10 py-3 font-semibold no-underline transition hover:bg-white/20"
-										formAction={async () => {
-											"use server";
-											const res = await auth.api.signInSocial({
-												body: {
-													provider: "github",
-													callbackURL: "/",
-												},
-											});
-											if (!res.url) {
-												throw new Error("No URL returned from signInSocial");
-											}
-											redirect(res.url);
-										}}
-									>
-										Sign in with Github
-									</button>
-								</form>
-							) : (
-								<form>
-									<button
-										className="rounded-full bg-white/10 px-10 py-3 font-semibold no-underline transition hover:bg-white/20"
-										formAction={async () => {
-											"use server";
-											await auth.api.signOut({
-												headers: await headers(),
-											});
-											redirect("/");
-										}}
-									>
-										Sign out
-									</button>
-								</form>
-							)}
-						</div>
-					</div>
+      <PageWrapper>
+        <div className="space-y-20">
 
-					{session?.user && <LatestPost />}
-				</div>
-			</main>
-		</HydrateClient>
-	);
+          {/* ── Platform stats ─────────────────────────────────────────── */}
+          <section>
+            <PlatformStatsBar />
+          </section>
+
+          {/* ── Recent donations gallery ────────────────────────────────── */}
+          <section className="space-y-5">
+            <div className="flex items-end justify-between">
+              <div>
+                <h2 className="text-2xl font-bold tracking-tight">
+                  Recent donations
+                </h2>
+                <p className="mt-1 text-muted-foreground">
+                  Food available right now — claim before it expires
+                </p>
+              </div>
+              <Button asChild variant="outline" size="sm">
+                <Link href="/donations">View all</Link>
+              </Button>
+            </div>
+            <HomeDonations />
+          </section>
+
+          {/* ── Impact achievements ─────────────────────────────────────── */}
+          <section className="space-y-5">
+            <div className="flex items-end justify-between">
+              <div>
+                <h2 className="text-2xl font-bold tracking-tight">
+                  Impact stories
+                </h2>
+                <p className="mt-1 text-muted-foreground">
+                  Real outcomes from our distribution network
+                </p>
+              </div>
+              <Button asChild variant="outline" size="sm">
+                <Link href="/achievements">View all</Link>
+              </Button>
+            </div>
+            <HomeAchievements />
+          </section>
+
+          {/* ── Leaderboard preview ─────────────────────────────────────── */}
+          <section className="space-y-5">
+            <div className="flex items-end justify-between">
+              <div>
+                <h2 className="text-2xl font-bold tracking-tight">
+                  Top donors
+                </h2>
+                <p className="mt-1 text-muted-foreground">
+                  Our most impactful contributors this month
+                </p>
+              </div>
+              <Button asChild variant="outline" size="sm">
+                <Link href="/leaderboard">Full leaderboard</Link>
+              </Button>
+            </div>
+            <LeaderboardTable limit={5} />
+          </section>
+
+          {/* ── CTA banner ──────────────────────────────────────────────── */}
+          <section className="overflow-hidden rounded-2xl bg-primary px-8 py-12 text-center text-primary-foreground">
+            <h2 className="text-3xl font-bold tracking-tight">
+              Ready to make a difference?
+            </h2>
+            <p className="mx-auto mt-3 max-w-lg text-primary-foreground/80">
+              Join {APP_NAME} today — donate surplus food, run distribution
+              events, and track the real impact you create in your community.
+            </p>
+            <div className="mt-6 flex flex-wrap justify-center gap-3">
+              <Button asChild size="lg" variant="secondary">
+                <Link href="/sign-up">Get started free</Link>
+              </Button>
+              <Button
+                asChild
+                size="lg"
+                variant="outline"
+                className="border-primary-foreground/40 text-primary-foreground hover:bg-primary-foreground/10 hover:text-primary-foreground"
+              >
+                <Link href="/donations">Browse donations</Link>
+              </Button>
+            </div>
+          </section>
+
+        </div>
+      </PageWrapper>
+
+      <Footer />
+    </HydrateClient>
+  );
 }

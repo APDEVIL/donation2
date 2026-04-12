@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { createTRPCRouter, publicProcedure, protectedProcedure } from "@/server/api/trpc";
-import { eq, and, desc, asc } from "drizzle-orm";
-import { donation, donationImage } from "@/server/db/schema";
+import { eq, and, desc } from "drizzle-orm";
+import { donation, donationImage, userProfile } from "@/server/db/schema";
 import { donationService }  from "@/server/services/donation.service";
 import { uploadService }    from "@/server/services/upload.service";
 import {
@@ -30,7 +30,6 @@ export const donationRouter = createTRPCRouter({
       return result;
     }),
 
-  // public gallery — fulfilled donations with images (for homepage display)
   gallery: publicProcedure
     .input(z.object({
       limit:  z.number().int().min(1).max(50).default(12),
@@ -40,8 +39,8 @@ export const donationRouter = createTRPCRouter({
       return ctx.db.query.donation.findMany({
         where: eq(donation.status, "fulfilled"),
         with: {
-          images:  true,
-          donor:   { with: { profile: true } },
+          images: true,
+          donor:  { with: { profile: true } },
         },
         orderBy: [desc(donation.updatedAt)],
         limit:   input.limit,
@@ -105,7 +104,6 @@ export const donationRouter = createTRPCRouter({
       return { success: true };
     }),
 
-  // donor's own donation list
   myDonations: protectedProcedure
     .input(z.object({
       limit:  z.number().int().min(1).max(100).default(20),
@@ -113,17 +111,46 @@ export const donationRouter = createTRPCRouter({
     }))
     .query(async ({ ctx, input }) => {
       return ctx.db.query.donation.findMany({
-        where:    eq(donation.donorId, ctx.session.user.id),
-        with:     { images: true, statusLogs: true },
-        orderBy:  [desc(donation.createdAt)],
-        limit:    input.limit,
-        offset:   input.offset,
+        where:   eq(donation.donorId, ctx.session.user.id),
+        with:    { images: true, statusLogs: true },
+        orderBy: [desc(donation.createdAt)],
+        limit:   input.limit,
+        offset:  input.offset,
       });
     }),
 
-  // ── owner actions (protected) ────────────────────────────────────────────────
+  // ── owner (protected) ────────────────────────────────────────────────────────
 
-  // owner transitions donation status (accept, mark in_transit, fulfil, cancel)
+  // ✅ owner fetches ALL donations from all donors
+  allDonations: protectedProcedure
+  .input(z.object({
+    limit:  z.number().int().min(1).max(100).default(20),
+    offset: z.number().int().min(0).default(0),
+    status: z.enum(["pending", "accepted", "in_transit", "fulfilled", "expired", "cancelled"]).optional(),
+  }))
+  .query(async ({ ctx, input }) => {
+    // ✅ role is in userProfile, not session
+    const profile = await ctx.db.query.userProfile.findFirst({
+      where: eq(userProfile.userId, ctx.session.user.id),  // add userProfile import to schema imports
+    });
+
+    if (profile?.role !== "owner")
+      throw new TRPCError({ code: "FORBIDDEN", message: "Owners only" });
+
+    return ctx.db.query.donation.findMany({
+      where:   input.status ? eq(donation.status, input.status) : undefined,
+      with: {
+        images:     true,
+        donor:      { with: { profile: true } },
+        statusLogs: true,
+      },
+      orderBy: [desc(donation.createdAt)],
+      limit:   input.limit,
+      offset:  input.offset,
+    });
+  }),
+
+  // owner transitions donation status
   transitionStatus: protectedProcedure
     .input(transitionStatusSchema)
     .mutation(async ({ ctx, input }) => {
@@ -135,7 +162,6 @@ export const donationRouter = createTRPCRouter({
       });
     }),
 
-  // set primary image
   setPrimaryImage: protectedProcedure
     .input(z.object({
       donationId: z.string().uuid(),
@@ -152,7 +178,6 @@ export const donationRouter = createTRPCRouter({
       return uploadService.setPrimaryImage(input.donationId, input.imageId);
     }),
 
-  // remove single image
   removeImage: protectedProcedure
     .input(z.object({
       donationId: z.string().uuid(),

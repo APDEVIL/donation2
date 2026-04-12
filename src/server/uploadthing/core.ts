@@ -26,7 +26,7 @@ export const ourFileRouter = {
     })
     .onUploadComplete(async ({ metadata, file }) => {
       return {
-        url:        file.url,
+        url:        file.ufsUrl, // <--- CHANGED HERE
         key:        file.key,
         uploadedBy: metadata.userId,
       };
@@ -43,7 +43,7 @@ export const ourFileRouter = {
     })
     .onUploadComplete(async ({ metadata, file }) => {
       return {
-        url:        file.url,
+        url:        file.ufsUrl, // <--- CHANGED HERE
         key:        file.key,
         uploadedBy: metadata.userId,
       };
@@ -60,7 +60,7 @@ export const ourFileRouter = {
     })
     .onUploadComplete(async ({ metadata, file }) => {
       return {
-        url:        file.url,
+        url:        file.ufsUrl, // <--- CHANGED HERE
         key:        file.key,
         uploadedBy: metadata.userId,
       };
