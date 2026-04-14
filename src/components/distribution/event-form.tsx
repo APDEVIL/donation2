@@ -98,7 +98,11 @@ export function EventForm() {
             <FormItem>
               <FormLabel>Event title</FormLabel>
               <FormControl>
-                <Input placeholder="e.g. Community lunch distribution — Koramangala" {...field} />
+                <Input 
+                  placeholder="e.g. Community lunch distribution — Koramangala" 
+                  {...field} 
+                  value={field.value ?? ""} // ✅ Fixes uncontrolled error
+                />
               </FormControl>
               <FormMessage />
             </FormItem>
@@ -117,6 +121,7 @@ export function EventForm() {
                   placeholder="Details about the event, what to bring, who it's for..."
                   rows={3}
                   {...field}
+                  value={field.value ?? ""} // ✅ Fixes uncontrolled error
                 />
               </FormControl>
               <FormMessage />
@@ -170,7 +175,11 @@ export function EventForm() {
               <FormItem>
                 <FormLabel>Venue / address</FormLabel>
                 <FormControl>
-                  <Input placeholder="e.g. Community hall, 5th Main" {...field} />
+                  <Input 
+                    placeholder="e.g. Community hall, 5th Main" 
+                    {...field} 
+                    value={field.value ?? ""} // ✅ Fixes uncontrolled error
+                  />
                 </FormControl>
                 <FormMessage />
               </FormItem>
@@ -214,6 +223,7 @@ export function EventForm() {
                   min="1"
                   placeholder="Leave empty for unlimited"
                   {...field}
+                  value={field.value ?? ""} // ✅ Fixes uncontrolled error for empty number inputs
                   onChange={(e) =>
                     field.onChange(e.target.value ? parseInt(e.target.value) : undefined)
                   }
